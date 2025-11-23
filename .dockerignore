@@ -1,0 +1,9 @@
+.git
+.gitignore
+.DS_Store
+README.md
+Live_Coding.md
+composer.phar
+**/node_modules
+**/vendor
+

@@ -1,0 +1,81 @@
+services:
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: fingerprint_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: fingerprint_app
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_USER: laravel
+      MYSQL_PASSWORD: laravel
+    ports:
+      - "3307:3306"  # Use 3307 on host to avoid conflict with local MySQL
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - fingerprint_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpassword"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Laravel Backend
+  backend:
+    build:
+      context: .
+      dockerfile: ./backend/Dockerfile
+    container_name: fingerprint_backend
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - ./backend:/var/www
+      - ./backend/vendor:/var/www/vendor
+    ports:
+      - "8000:8000"
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: fingerprint_app
+      DB_USERNAME: laravel
+      DB_PASSWORD: laravel
+      APP_ENV: local
+      APP_DEBUG: true
+      APP_KEY: ${APP_KEY:-}
+    networks:
+      - fingerprint_network
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # React Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: fingerprint_frontend
+    restart: unless-stopped
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_API_URL=http://localhost:8000/api
+      - VITE_FINGERPRINT_PUBLIC_API_KEY=sRs7u9fQsVDqGHVZMvvG
+      - VITE_FINGERPRINT_REGION=eu
+    networks:
+      - fingerprint_network
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:
+
+networks:
+  fingerprint_network:
+    driver: bridge
+
